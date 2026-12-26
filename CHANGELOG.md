@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- Keys show "Waiting for VM" while VoiceMeeter is not running
+
 ## 1.5.0
 
 - English interface, German translation

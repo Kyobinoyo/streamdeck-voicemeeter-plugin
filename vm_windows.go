@@ -65,6 +65,11 @@ func (w *worker) channels() (list []channel) {
 	return
 }
 
+func (w *worker) running() (ok bool) {
+	w.do(func() { ok = w.d.running() })
+	return
+}
+
 func (w *worker) close() { w.do(w.d.close) }
 
 // macros reads the MacroButtons configuration, strictly read-only. The Documents
@@ -86,7 +91,7 @@ func (w *worker) macros() []macro {
 type dll struct {
 	login, logout, dirty, getStatus, setStatus          *syscall.LazyProc
 	paramsDirty, getFloat, setFloat, getString, getType *syscall.LazyProc
-	loaded, loggedIn                                    bool
+	loaded, loggedIn, online                            bool
 	retry                                               time.Time
 	loginAt                                             time.Time
 }
@@ -152,8 +157,20 @@ func (d *dll) ready() bool {
 		d.loggedIn, d.loginAt = true, time.Now()
 	}
 	d.dirty.Call()                                      // refreshes the cached button states
-	d.paramsDirty.Call()                                // and the cached parameters
+	r, _, _ := d.paramsDirty.Call()                     // and the cached parameters
+	d.online = int32(r) >= 0                            // negative: no server
 	return time.Since(d.loginAt) > 500*time.Millisecond // first values arrive shortly after login
+}
+
+// running tells whether VoiceMeeter is running. The login alone also succeeds without it.
+func (d *dll) running() bool {
+	d.ready()
+	if !d.loggedIn || !d.online {
+		return false
+	}
+	var t int32
+	r, _, _ := d.getType.Call(uintptr(unsafe.Pointer(&t)))
+	return int32(r) == 0
 }
 
 func (d *dll) get(button int) (bool, bool) {

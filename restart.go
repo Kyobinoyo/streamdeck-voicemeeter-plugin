@@ -13,6 +13,9 @@ const (
 func (p *plugin) handleRestart(e event) {
 	switch e.Event {
 	case "willAppear":
+		k := &key{button: -1}
+		p.keys[e.Context] = k
+		p.draw(e.Context, k)
 		p.setState(e.Context, 0) // Stream Deck may have saved the "restarting" state
 	case "keyDown":
 		if e.Payload.IsInMultiAction || e.Payload.Settings["press"] != "long" {
@@ -30,8 +33,11 @@ func (p *plugin) handleRestart(e event) {
 			}
 		})
 		p.pressed[e.Context] = t
-	case "keyUp", "willDisappear":
+	case "keyUp":
 		p.cancelPress(e.Context)
+	case "willDisappear":
+		p.cancelPress(e.Context)
+		delete(p.keys, e.Context)
 	}
 }
 

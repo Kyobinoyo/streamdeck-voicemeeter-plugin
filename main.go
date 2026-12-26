@@ -24,6 +24,7 @@ type remote interface {
 	set(button int, on bool) bool
 	getParam(name string) (v float32, ok bool)
 	setParam(name string, v float32) bool
+	running() bool       // whether VoiceMeeter itself is running
 	macros() []macro     // configured buttons, empty if the configuration is unreadable
 	channels() []channel // strips and buses, empty if VoiceMeeter is not running
 	close()
@@ -46,7 +47,8 @@ type key struct {
 	gain   bool      // shows the value as title instead of a state
 	name   string    // gain only: text above the value
 	shown  int       // state last sent to the Stream Deck, -1 = none yet
-	titles [2]string // titles last sent, per state
+	image  string    // default image as data URI, "" = image of the manifest
+	titles [2]string // titles while VoiceMeeter is running, per state
 }
 
 type plugin struct {
@@ -59,12 +61,17 @@ type plugin struct {
 
 	pressed map[string]*time.Timer // restart keys waiting for a long press, by key context
 	talking map[string]string      // parameters of held push-to-talk keys, by key context
+
+	waiting   bool      // the keys show that VoiceMeeter is not running
+	seen      time.Time // when VoiceMeeter was last seen running
+	waitTitle string
 }
 
 func newPlugin(vm remote, send func(any)) *plugin {
 	return &plugin{
 		vm: vm, send: send, keys: map[string]*key{}, held: map[string]int{},
 		pressed: map[string]*time.Timer{}, talking: map[string]string{},
+		seen: time.Now(), waitTitle: waitTitle(""),
 	}
 }
 
@@ -110,20 +117,26 @@ func (p *plugin) showAll(button int, on bool) {
 	}
 }
 
-// setTitles sends the names per state.
-func (p *plugin) setTitles(ctx string, k *key, s map[string]any) {
-	for state, name := range []string{"nameOff", "nameOn"} {
-		title, _ := s[name].(string)
-		p.setTitle(ctx, k, state, title)
+// stateNames returns the configured names per state.
+func stateNames(s map[string]any) (names [2]string) {
+	names[0], _ = s["nameOff"].(string)
+	names[1], _ = s["nameOn"].(string)
+	return
+}
+
+// setTitle changes the title of a key with a single state.
+func (p *plugin) setTitle(ctx string, k *key, title string) {
+	if title == k.titles[0] {
+		return
+	}
+	k.titles[0] = title
+	if !p.waiting {
+		p.sendTitle(ctx, 0, title)
 	}
 }
 
-// setTitle sends a changed title. An empty one resets it.
-func (p *plugin) setTitle(ctx string, k *key, state int, title string) {
-	if title == k.titles[state] {
-		return
-	}
-	k.titles[state] = title
+// sendTitle sends a title. An empty one resets it.
+func (p *plugin) sendTitle(ctx string, state int, title string) {
 	payload := map[string]any{"state": state, "target": 0}
 	if title != "" {
 		payload["title"] = title
@@ -187,7 +200,8 @@ func (p *plugin) push(e event, b int) {
 func (p *plugin) poll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if time.Now().Before(p.hold) {
+	p.checkRunning()
+	if p.waiting || time.Now().Before(p.hold) {
 		return
 	}
 	for ctx, k := range p.keys {
@@ -220,12 +234,9 @@ func (p *plugin) handle(e event) {
 	switch e.Event {
 	case "willAppear", "didReceiveSettings":
 		p.release(e.Context) // the number may have changed while held
-		k := &key{button: buttonID(e.Payload.Settings), shown: -1}
-		if old := p.keys[e.Context]; old != nil {
-			k.titles = old.titles
-		}
+		k := &key{button: buttonID(e.Payload.Settings), shown: -1, titles: stateNames(e.Payload.Settings)}
 		p.keys[e.Context] = k
-		p.setTitles(e.Context, k, e.Payload.Settings)
+		p.draw(e.Context, k)
 	case "willDisappear":
 		p.release(e.Context)
 		delete(p.keys, e.Context)
@@ -259,7 +270,7 @@ func (p *plugin) handle(e event) {
 	}
 }
 
-func run(port, uuid, register string, vm remote) error {
+func run(port, uuid, register, info string, vm remote) error {
 	c, _, err := websocket.DefaultDialer.Dial("ws://127.0.0.1:"+port, nil)
 	if err != nil {
 		return err
@@ -270,6 +281,7 @@ func run(port, uuid, register string, vm remote) error {
 			log.Print(err)
 		}
 	})
+	p.waitTitle = waitTitle(info)
 	defer p.releaseAll() // never leave a push button or push-to-talk key pressed
 	p.mu.Lock()
 	p.send(map[string]any{"event": register, "uuid": uuid})
@@ -304,14 +316,14 @@ func main() {
 	port := flag.String("port", "", "")
 	uuid := flag.String("pluginUUID", "", "")
 	register := flag.String("registerEvent", "", "")
-	flag.String("info", "", "")
+	info := flag.String("info", "", "")
 	flag.Parse()
 	if f, err := os.Create("plugin.log"); err == nil {
 		log.SetOutput(f)
 	}
 	vm := newRemote()
 	defer vm.close()
-	if err := run(*port, *uuid, *register, vm); err != nil {
+	if err := run(*port, *uuid, *register, *info, vm); err != nil {
 		log.Print(err)
 	}
 }

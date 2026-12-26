@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "VoiceMeeter Deck",
   "UUID": "dev.kyobinoyo.flameaudio",
-  "Version": "1.5.0.0",
+  "Version": "1.6.0.0",
   "Author": "Kyobinoyo",
   "Description": "Controls VoiceMeeter: MacroButtons, mute and volume with their real state, and restarting the audio engine.",
   "Category": "VoiceMeeter Deck",

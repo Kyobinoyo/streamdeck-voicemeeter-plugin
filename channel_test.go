@@ -61,7 +61,7 @@ func TestChannel(t *testing.T) {
 	f.params[gain] = -12.34
 	up := map[string]any{"channel": "Strip[0]", "mode": "up", "value": "1.5", "name": "Music"}
 	ev("willAppear", gainAction, up)
-	last("default icon", "setImage", "image", gainImage("up"))
+	last("name until the first value", "setTitle", "title", "Music")
 	p.hold = p.hold.AddDate(-1, 0, 0)
 	p.poll()
 	last("live value", "setTitle", "title", "Music\n-12.3 dB")

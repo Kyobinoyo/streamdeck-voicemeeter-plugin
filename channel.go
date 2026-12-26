@@ -1,10 +1,8 @@
 package main
 
 import (
-	"embed"
 	"fmt"
 	"math"
-	"net/url"
 	"regexp"
 	"strconv"
 )
@@ -26,22 +24,13 @@ type channel struct {
 
 var channelRe = regexp.MustCompile(`^(Strip|Bus)\[[0-7]\]$`)
 
-//go:embed dev.kyobinoyo.flameaudio.sdPlugin/imgs/gain-up.svg
-//go:embed dev.kyobinoyo.flameaudio.sdPlugin/imgs/gain-down.svg
-//go:embed dev.kyobinoyo.flameaudio.sdPlugin/imgs/gain-set.svg
-var gainImages embed.FS
-
 // gainImage returns the default icon of a gain key as data URI.
 func gainImage(mode any) string {
 	name := "gain-up"
 	if mode == "down" || mode == "set" {
 		name = fmt.Sprintf("gain-%s", mode)
 	}
-	b, err := gainImages.ReadFile("dev.kyobinoyo.flameaudio.sdPlugin/imgs/" + name + ".svg")
-	if err != nil {
-		panic(err) // embedded at build time
-	}
-	return "data:image/svg+xml;charset=utf8," + url.PathEscape(string(b))
+	return imageURI(name)
 }
 
 // handleChannel serves the mute and gain actions. Called with p.mu held.
@@ -51,23 +40,15 @@ func (p *plugin) handleChannel(e event) {
 	case "willAppear", "didReceiveSettings":
 		p.releaseTalk(e.Context) // the channel may have changed while held
 		k := &key{button: -1, param: paramName(e.Action, s), gain: e.Action == gainAction, shown: -1}
-		if old := p.keys[e.Context]; old != nil {
-			k.titles = old.titles
-		}
-		p.keys[e.Context] = k
 		if k.gain {
 			k.name, _ = s["name"].(string)
-			// An icon chosen by the user in the Stream Deck app takes precedence.
-			p.send(map[string]any{
-				"event": "setImage", "context": e.Context,
-				"payload": map[string]any{"image": gainImage(s["mode"]), "target": 0},
-			})
-			if k.param == "" {
-				p.setTitle(e.Context, k, 0, k.name)
-			}
+			k.image = gainImage(s["mode"])
+			k.titles[0] = k.name // the value follows with the next poll
 		} else {
-			p.setTitles(e.Context, k, s)
+			k.titles = stateNames(s)
 		}
+		p.keys[e.Context] = k
+		p.draw(e.Context, k)
 	case "willDisappear":
 		p.releaseTalk(e.Context)
 		delete(p.keys, e.Context)
@@ -182,7 +163,7 @@ func (p *plugin) showParam(ctx string, k *key, v float32) {
 	if k.name != "" {
 		title = k.name + "\n" + title
 	}
-	p.setTitle(ctx, k, 0, title)
+	p.setTitle(ctx, k, title)
 }
 
 func gainText(v float32) string {

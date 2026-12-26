@@ -43,6 +43,7 @@ func (f *fake) setParam(name string, v float32) bool {
 	return !f.down
 }
 func (f *fake) channels() []channel { return []channel{{"Strip[0]", "input", "1", ""}} }
+func (f *fake) running() bool       { f.Lock(); defer f.Unlock(); return !f.down }
 func (f *fake) macros() []macro     { return []macro{{5, "Example", "push"}} }
 func (f *fake) close()              {}
 
@@ -65,9 +66,10 @@ func TestMacro(t *testing.T) {
 
 	none := map[string]any{"mode": "push"}
 	ev("willAppear", false, none)
+	n := len(sent)
 	p.poll()
-	if len(sent) != 0 {
-		t.Fatalf("unconfigured key sent %v", sent)
+	if len(sent) != n {
+		t.Fatalf("unconfigured key sent %v", sent[n:])
 	}
 	ev("keyDown", false, none)
 	ev("keyUp", false, none)
@@ -130,7 +132,7 @@ func TestPlugin(t *testing.T) {
 	defer s.Close()
 	f := &fake{}
 	done := make(chan error, 1)
-	go func() { done <- run(s.URL[strings.LastIndex(s.URL, ":")+1:], "U", "registerPlugin", f) }()
+	go func() { done <- run(s.URL[strings.LastIndex(s.URL, ":")+1:], "U", "registerPlugin", "", f) }()
 	c := <-conn
 	want := func(ev string, state int) {
 		t.Helper()
@@ -151,6 +153,9 @@ func TestPlugin(t *testing.T) {
 	}
 	want("registerPlugin", -1)
 	ev("willAppear")
+	want("setImage", -1)
+	want("setTitle", -1)
+	want("setTitle", -1)
 	want("setState", 0)
 	ev("keyDown")
 	want("setState", 1)
