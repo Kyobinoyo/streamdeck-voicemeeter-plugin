@@ -14,6 +14,6 @@ P=dev.kyobinoyo.flameaudio.sdPlugin
   cat "$(go env GOROOT)/LICENSE"
 } > "$P/LICENSES.txt"
 
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o "$P/voicemeeter-deck.exe" .
+GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-H windowsgui" -o "$P/voicemeeter-deck.exe" .
 npx -y @elgato/cli@1.10.8 pack "$P" --force
 mv dev.kyobinoyo.flameaudio.streamDeckPlugin voicemeeter-deck.streamDeckPlugin

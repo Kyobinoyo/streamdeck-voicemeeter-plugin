@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+
+- Built with Go 1.27
+
 ## 1.7.0
 
 - Keys show "Waiting for VM" while VoiceMeeter is not running
