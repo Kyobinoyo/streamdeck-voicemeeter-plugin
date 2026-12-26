@@ -41,7 +41,7 @@ Requirements: Windows 10, Stream Deck 6.5 and an installed VoiceMeeter. VoiceMee
 
 ## Behavior
 
-- States are read every 200 ms, so changes made in VoiceMeeter show up on the keys too.
+- Changes made in VoiceMeeter itself show up on the keys too.
 - The MacroButton action shows the state of the button, not the actual audio routing.
 - Multi actions have no holding: the restart triggers at once, push-to-talk switches to the selected state.
 
@@ -56,19 +56,7 @@ go test ./...
 bash build.sh
 ```
 
-The result is `voicemeeter-deck.streamDeckPlugin`. For an update, raise `Version` in `manifest.json`. On GitHub, every push is built and tested, and a tag like `v1.5.0` creates a release with the package.
-
-| File | Content |
-|---|---|
-| `main.go` | Connection to the Stream Deck, MacroButton action |
-| `channel.go` | Mute and Volume actions |
-| `restart.go` | Restart Audio Engine action |
-| `macros.go` | Reads the MacroButtons configuration |
-| `vm_windows.go` | Access to `VoicemeeterRemote64.dll` |
-| `*_test.go` | Tests with a simulated Stream Deck and VoiceMeeter |
-| `dev.kyobinoyo.flameaudio.sdPlugin/` | Manifest, translation (`de.json`), icons and settings pages (`ui/`) |
-
-The internal ID `dev.kyobinoyo.flameaudio` has to stay the same, otherwise keys that are already set up lose their action.
+This creates `voicemeeter-deck.streamDeckPlugin`. Double-click it to install the plugin.
 
 ## License
 
