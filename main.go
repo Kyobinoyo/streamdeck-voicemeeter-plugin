@@ -24,9 +24,10 @@ type remote interface {
 	set(button int, on bool) bool
 	getParam(name string) (v float32, ok bool)
 	setParam(name string, v float32) bool
-	running() bool       // whether VoiceMeeter itself is running
-	macros() []macro     // configured buttons, empty if the configuration is unreadable
-	channels() []channel // strips and buses, empty if VoiceMeeter is not running
+	running() bool         // whether VoiceMeeter itself is running
+	macroAppRunning() bool // whether the MacroButtons app is running
+	macros() []macro       // configured buttons, empty if the configuration is unreadable
+	channels() []channel   // strips and buses, empty if VoiceMeeter is not running
 	close()
 }
 
@@ -42,6 +43,7 @@ type event struct {
 }
 
 type key struct {
+	macro  bool      // key of the MacroButton action
 	button int       // MacroButton, -1 = not configured
 	param  string    // VoiceMeeter parameter of a mute or gain key
 	gain   bool      // shows the value as title instead of a state
@@ -62,16 +64,16 @@ type plugin struct {
 	pressed map[string]*time.Timer // restart keys waiting for a long press, by key context
 	talking map[string]string      // parameters of held push-to-talk keys, by key context
 
-	waiting   bool      // the keys show that VoiceMeeter is not running
-	seen      time.Time // when VoiceMeeter was last seen running
-	waitTitle string
+	vmApp, macroApp presence  // VoiceMeeter and its MacroButtons app
+	macroAppCheck   time.Time // next search for the MacroButtons app
+	waitTitle       string    // format with the name of the missing program
 }
 
 func newPlugin(vm remote, send func(any)) *plugin {
 	return &plugin{
 		vm: vm, send: send, keys: map[string]*key{}, held: map[string]int{},
 		pressed: map[string]*time.Timer{}, talking: map[string]string{},
-		seen: time.Now(), waitTitle: waitTitle(""),
+		vmApp: presence{seen: time.Now()}, macroApp: presence{seen: time.Now()}, waitTitle: waitTitle(""),
 	}
 }
 
@@ -130,7 +132,7 @@ func (p *plugin) setTitle(ctx string, k *key, title string) {
 		return
 	}
 	k.titles[0] = title
-	if !p.waiting {
+	if p.waitingFor(k) == "" {
 		p.sendTitle(ctx, 0, title)
 	}
 }
@@ -201,7 +203,7 @@ func (p *plugin) poll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.checkRunning()
-	if p.waiting || time.Now().Before(p.hold) {
+	if p.vmApp.missing || time.Now().Before(p.hold) {
 		return
 	}
 	for ctx, k := range p.keys {
@@ -211,7 +213,7 @@ func (p *plugin) poll() {
 			}
 			continue
 		}
-		if k.button < 0 {
+		if k.button < 0 || p.macroApp.missing {
 			continue
 		}
 		if on, ok := p.vm.get(k.button); ok {
@@ -234,7 +236,7 @@ func (p *plugin) handle(e event) {
 	switch e.Event {
 	case "willAppear", "didReceiveSettings":
 		p.release(e.Context) // the number may have changed while held
-		k := &key{button: buttonID(e.Payload.Settings), shown: -1, titles: stateNames(e.Payload.Settings)}
+		k := &key{macro: true, button: buttonID(e.Payload.Settings), shown: -1, titles: stateNames(e.Payload.Settings)}
 		p.keys[e.Context] = k
 		p.draw(e.Context, k)
 	case "willDisappear":
@@ -248,6 +250,10 @@ func (p *plugin) handle(e event) {
 		b := buttonID(e.Payload.Settings)
 		if b < 0 {
 			p.alertButton(e.Context, b)
+			return
+		}
+		if p.macroApp.missing {
+			p.alert(e.Context, "the MacroButtons app is not running")
 			return
 		}
 		if e.Payload.Settings["mode"] == "push" {

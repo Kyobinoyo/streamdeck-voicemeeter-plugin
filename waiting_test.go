@@ -54,7 +54,7 @@ func TestWaiting(t *testing.T) {
 	if n != 0 {
 		t.Fatal("short dropout must not change the keys")
 	}
-	p.seen = p.seen.Add(-waitDelay - time.Millisecond)
+	p.vmApp.seen = p.vmApp.seen.Add(-waitDelay - time.Millisecond)
 	p.poll()
 	for _, id := range []string{"macro setTitle", "macro setTitle 1", gainAction + " setTitle", restartAction + " setTitle", restartAction + " setTitle 1"} {
 		want("waiting", id, "title", "Waiting\nfor VM")
@@ -76,9 +76,40 @@ func TestWaiting(t *testing.T) {
 	p.poll()
 	normal("running again")
 
+	// Only MacroButton keys need the MacroButtons app.
+	missingMacroApp := func() {
+		p.macroAppCheck = time.Time{}
+		p.macroApp.seen = p.macroApp.seen.Add(-waitDelay - time.Millisecond)
+		p.poll()
+	}
+	f.macroDown = true
+	missingMacroApp()
+	want("no MacroButtons", "macro setTitle", "title", "Waiting\nfor MB")
+	want("no MacroButtons", "macro setTitle 1", "title", "Waiting\nfor MB")
+	want("no MacroButtons", gainAction+" setTitle", "title", "Mic\n-6 dB")
+	want("no MacroButtons", restartAction+" setTitle", "title", nil)
+	press := event{Event: "keyDown", Action: macroAction, Context: macroAction}
+	press.Payload.Settings = macroKey
+	p.handle(press)
+	if _, alerted := shown["macro showAlert"]; !alerted || f.sets != 0 {
+		t.Fatal("pressing without the MacroButtons app must only show the warning")
+	}
+	f.down = true
+	p.vmApp.seen = p.vmApp.seen.Add(-waitDelay - time.Millisecond)
+	p.poll()
+	want("both missing", "macro setTitle", "title", "Waiting\nfor VM")
+	f.down = false
+	p.poll()
+	want("VoiceMeeter back", "macro setTitle", "title", "Waiting\nfor MB")
+	want("VoiceMeeter back", gainAction+" setTitle", "title", "Mic\n-6 dB")
+	f.macroDown = false
+	p.macroAppCheck = time.Time{}
+	p.poll()
+	normal("MacroButtons back")
+
 	// A key that was hidden while VoiceMeeter came back is redrawn.
 	f.down = true
-	p.seen = p.seen.Add(-waitDelay - time.Millisecond)
+	p.vmApp.seen = p.vmApp.seen.Add(-waitDelay - time.Millisecond)
 	p.poll()
 	for ctx := range p.keys {
 		p.handle(event{Event: "willDisappear", Action: ctx, Context: ctx})
@@ -92,9 +123,9 @@ func TestWaiting(t *testing.T) {
 
 func TestWaitTitle(t *testing.T) {
 	for info, want := range map[string]string{
-		`{"application":{"language":"de"}}`: "Warte\nauf VM",
-		`{"application":{"language":"fr"}}`: "Waiting\nfor VM",
-		"":                                  "Waiting\nfor VM",
+		`{"application":{"language":"de"}}`: "Warte\nauf %s",
+		`{"application":{"language":"fr"}}`: "Waiting\nfor %s",
+		"":                                  "Waiting\nfor %s",
 	} {
 		if got := waitTitle(info); got != want {
 			t.Errorf("%s: got %q, want %q", info, got, want)

@@ -42,7 +42,7 @@ Requirements: Windows 10, Stream Deck 6.5 and an installed VoiceMeeter. VoiceMee
 ## Behavior
 
 - Changes made in VoiceMeeter itself show up on the keys too.
-- While VoiceMeeter is not running, the keys show "Waiting for VM". An icon or a title that you set yourself in the Stream Deck app stays visible.
+- While VoiceMeeter is not running, the keys show "Waiting for VM". MacroButton keys show "Waiting for MB" while the MacroButtons app is not running. An icon or a title that you set yourself in the Stream Deck app stays visible.
 - The MacroButton action shows the state of the button, not the actual audio routing.
 - Multi actions have no holding: the restart triggers at once, push-to-talk switches to the selected state.
 

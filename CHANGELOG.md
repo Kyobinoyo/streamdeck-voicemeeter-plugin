@@ -1,8 +1,9 @@
 # Changelog
 
-## 1.6.0
+## 1.7.0
 
 - Keys show "Waiting for VM" while VoiceMeeter is not running
+- MacroButton keys show "Waiting for MB" while the MacroButtons app is not running
 
 ## 1.5.0
 

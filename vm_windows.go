@@ -70,6 +70,25 @@ func (w *worker) running() (ok bool) {
 	return
 }
 
+// macroAppRunning looks for the process of the MacroButtons app, because the
+// Remote API does not tell whether it is running.
+func (w *worker) macroAppRunning() bool {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		log.Print(err)
+		return true // unknown: keep the keys usable
+	}
+	defer windows.CloseHandle(snapshot)
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		name := strings.ToLower(windows.UTF16ToString(entry.ExeFile[:]))
+		if strings.HasPrefix(name, "voicemeetermacrobuttons") {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *worker) close() { w.do(w.d.close) }
 
 // macros reads the MacroButtons configuration, strictly read-only. The Documents

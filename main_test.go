@@ -14,9 +14,10 @@ import (
 
 type fake struct {
 	sync.Mutex
-	on, down bool
-	sets     int
-	params   map[string]float32
+	on, down  bool
+	macroDown bool // the MacroButtons app is not running
+	sets      int
+	params    map[string]float32
 }
 
 func (f *fake) get(int) (bool, bool) { f.Lock(); defer f.Unlock(); return f.on, !f.down }
@@ -42,10 +43,11 @@ func (f *fake) setParam(name string, v float32) bool {
 	f.sets++
 	return !f.down
 }
-func (f *fake) channels() []channel { return []channel{{"Strip[0]", "input", "1", ""}} }
-func (f *fake) running() bool       { f.Lock(); defer f.Unlock(); return !f.down }
-func (f *fake) macros() []macro     { return []macro{{5, "Example", "push"}} }
-func (f *fake) close()              {}
+func (f *fake) channels() []channel   { return []channel{{"Strip[0]", "input", "1", ""}} }
+func (f *fake) running() bool         { f.Lock(); defer f.Unlock(); return !f.down }
+func (f *fake) macroAppRunning() bool { f.Lock(); defer f.Unlock(); return !f.macroDown }
+func (f *fake) macros() []macro       { return []macro{{5, "Example", "push"}} }
+func (f *fake) close()                {}
 
 func TestMacro(t *testing.T) {
 	f := &fake{}
