@@ -44,7 +44,6 @@ Requirements: Windows 10, Stream Deck 6.5 and an installed VoiceMeeter. VoiceMee
 - States are read every 200 ms, so changes made in VoiceMeeter show up on the keys too.
 - The MacroButton action shows the state of the button, not the actual audio routing.
 - Multi actions have no holding: the restart triggers at once, push-to-talk switches to the selected state.
-- The macro list comes from `Voicemeeter\MacroButtonConfig.xml` in the Documents folder. The file is only read. Its `index` starts at 1, the numbers in the plugin start at 0.
 
 If something does not work, see `plugin.log` in the installed plugin folder below `%APPDATA%\Elgato\StreamDeck\Plugins\`.
 
