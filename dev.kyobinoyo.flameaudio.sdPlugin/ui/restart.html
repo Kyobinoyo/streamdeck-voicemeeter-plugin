@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Restart Audio Engine</title>
+<link rel="stylesheet" href="pi.css">
+</head>
+<body>
+<label>Trigger
+  <select id="press">
+    <option value="short">Short press</option>
+    <option value="long">Long press</option>
+  </select>
+</label>
+<p>The audio drops out briefly during the restart. In a multi action it always restarts at once.</p>
+<script src="pi.js"></script>
+<script>
+const press = $("press");
+let ws, uuid, settings = {};
+
+function load(s) {
+  settings = s || {};
+  press.value = settings.press === "long" ? "long" : "short";
+}
+
+press.addEventListener("change", () => {
+  settings.press = press.value;
+  ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: settings }));
+});
+
+// Called by the Stream Deck app.
+function connectElgatoStreamDeckSocket(port, id, registerEvent, info, actionInfo) {
+  localize(info);
+  uuid = id;
+  load(JSON.parse(actionInfo).payload.settings);
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+  ws.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.event === "didReceiveSettings") load(e.payload.settings);
+  };
+}
+</script>
+</body>
+</html>

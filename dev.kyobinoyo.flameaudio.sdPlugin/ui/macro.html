@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MacroButton</title>
+<link rel="stylesheet" href="pi.css">
+</head>
+<body>
+<label>Macro <select id="macro"></select></label>
+<label id="manualRow" hidden>Number (0 to 79) <input id="buttonId" type="number" min="0" max="79" step="1"></label>
+<p id="noList" hidden>No macros found. Enter the number by hand.</p>
+<label>Mode
+  <select id="mode">
+    <option value="toggle">Toggle (on/off)</option>
+    <option value="push">Push (on while held)</option>
+  </select>
+</label>
+<label>Name when off <input id="nameOff" type="text"></label>
+<label>Name when on <input id="nameOn" type="text"></label>
+<p>Your own icon: select the state below the key preview above, then click the image to change it.</p>
+<p>The names only appear while the title field above is empty.</p>
+<script src="pi.js"></script>
+<script>
+const macro = $("macro"), manual = $("buttonId"), mode = $("mode");
+const fields = [manual, mode, $("nameOff"), $("nameOn")];
+let ws, uuid, action, settings = {}, macros = [], byHand = false;
+
+// Rebuilds the list. A number that is not in the list is shown as manual entry.
+function render() {
+  const id = String(settings.buttonId ?? "");
+  const listed = macros.some(m => String(m.id) === id);
+  macro.length = 0;
+  macro.add(new Option(t("Please select"), ""));
+  for (const m of macros) macro.add(new Option(`${m.name || t("Unnamed")} (${t("No.")} ${m.id})`, m.id));
+  macro.add(new Option(t("Enter a number by hand …"), "manual"));
+  macro.value = byHand || (id !== "" && !listed) || !macros.length ? "manual" : id;
+  $("manualRow").hidden = macro.value !== "manual";
+}
+
+function load(s) {
+  settings = s || {};
+  for (const f of fields) {
+    if (f !== document.activeElement) f.value = settings[f.id] ?? (f === mode ? "toggle" : "");
+  }
+  render();
+}
+
+function save() {
+  for (const f of fields) settings[f.id] = f.value;
+  if (!manual.checkValidity()) settings.buttonId = "";
+  ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: settings }));
+}
+
+macro.addEventListener("change", () => {
+  byHand = macro.value === "manual";
+  $("manualRow").hidden = !byHand;
+  if (byHand) return;
+  manual.value = macro.value;
+  const m = macros.find(m => String(m.id) === macro.value);
+  if (m && m.mode) mode.value = m.mode;
+  save();
+});
+for (const f of fields) f.addEventListener(f === mode ? "change" : "input", save);
+
+// Called by the Stream Deck app.
+function connectElgatoStreamDeckSocket(port, id, registerEvent, info, actionInfo) {
+  localize(info);
+  const a = JSON.parse(actionInfo);
+  uuid = id;
+  action = a.action;
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  load(a.payload.settings);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ event: registerEvent, uuid }));
+    ws.send(JSON.stringify({ event: "sendToPlugin", action, context: uuid, payload: { request: "macros" } }));
+  };
+  ws.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.event === "didReceiveSettings") load(e.payload.settings);
+    if (e.event === "sendToPropertyInspector" && e.payload.macros) {
+      macros = e.payload.macros;
+      $("noList").hidden = macros.length > 0;
+      render();
+    }
+  };
+}
+</script>
+</body>
+</html>

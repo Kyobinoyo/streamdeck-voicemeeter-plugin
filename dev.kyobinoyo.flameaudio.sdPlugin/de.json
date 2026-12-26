@@ -1,0 +1,44 @@
+{
+  "Name": "VoiceMeeter Deck",
+  "Description": "Steuert VoiceMeeter: MacroButtons, Mute und Lautstärke mit echtem Zustand, dazu Neustart der Audio Engine.",
+  "dev.kyobinoyo.flameaudio.macro": {
+    "Name": "MacroButton",
+    "Tooltip": "Beliebigen VoiceMeeter-MacroButton umschalten oder gedrückt halten",
+    "States": [
+      {
+        "Name": "Aus"
+      },
+      {
+        "Name": "An"
+      }
+    ]
+  },
+  "dev.kyobinoyo.flameaudio.mute": {
+    "Name": "Mute",
+    "Tooltip": "VoiceMeeter-Kanal stummschalten, auch als Push-to-Talk",
+    "States": [
+      {
+        "Name": "Hörbar"
+      },
+      {
+        "Name": "Stumm"
+      }
+    ]
+  },
+  "dev.kyobinoyo.flameaudio.gain": {
+    "Name": "Lautstärke",
+    "Tooltip": "Lautstärke eines VoiceMeeter-Kanals ändern und anzeigen"
+  },
+  "dev.kyobinoyo.flameaudio.restart": {
+    "Name": "Restart Audio Engine",
+    "Tooltip": "VoiceMeeter Audio Engine neu starten (der Ton setzt kurz aus)",
+    "States": [
+      {
+        "Name": "Bereit"
+      },
+      {
+        "Name": "Startet neu"
+      }
+    ]
+  }
+}

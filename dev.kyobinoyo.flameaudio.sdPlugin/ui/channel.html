@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Channel</title>
+<link rel="stylesheet" href="pi.css">
+</head>
+<body>
+<label>Channel <select id="channel"></select></label>
+<p id="noList" hidden>No channels found. Is VoiceMeeter running?</p>
+<div id="mute" hidden>
+  <label>Mode
+    <select data-key="mode">
+      <option value="toggle">Toggle (muted/audible)</option>
+      <option value="talk">Push-to-talk (audible while held)</option>
+      <option value="on">Always mute</option>
+      <option value="off">Always unmute</option>
+    </select>
+  </label>
+  <label>Name when audible <input data-key="nameOff" type="text"></label>
+  <label>Name when muted <input data-key="nameOn" type="text"></label>
+  <p>Your own icon: select the state below the key preview above, then click the image to change it.</p>
+  <p>The names only appear while the title field above is empty.</p>
+</div>
+<div id="gain" hidden>
+  <label>Mode
+    <select data-key="mode">
+      <option value="up">Louder</option>
+      <option value="down">Quieter</option>
+      <option value="set">Fixed value</option>
+    </select>
+  </label>
+  <label><span id="valueLabel"></span> <input data-key="value" type="number" step="0.1"></label>
+  <label>Name <input data-key="name" type="text"></label>
+  <p>The key shows the name and the current volume below it while the title field above is empty.</p>
+</div>
+<script src="pi.js"></script>
+<script>
+const channel = $("channel");
+let ws, uuid, isGain, fields, settings = {}, channels = [];
+
+function channelName(c) {
+  const name = c.kind === "output" ? `${t("Output")} ${c.number}` : `${t(c.kind === "virtual" ? "Virtual input" : "Input")} ${c.number}`;
+  return c.label ? `${name}: ${c.label}` : name;
+}
+
+// Rebuilds the list. A saved channel stays selectable while VoiceMeeter is closed.
+function render() {
+  const id = settings.channel ?? "";
+  channel.length = 0;
+  channel.add(new Option(t("Please select"), ""));
+  for (const c of channels) channel.add(new Option(channelName(c), c.id));
+  if (id && !channels.some(c => c.id === id)) channel.add(new Option(id, id));
+  channel.value = id;
+}
+
+function showValueRow() {
+  if (!isGain) return;
+  const set = fields.mode.value === "set";
+  $("valueLabel").textContent = t(set ? "Value in dB (-60 to 12)" : "Step in dB");
+  fields.value.min = set ? -60 : 0.1;
+  fields.value.max = set ? 12 : 72;
+  fields.value.placeholder = set ? "0" : "3";
+}
+
+function load(s) {
+  settings = s || {};
+  for (const [key, f] of Object.entries(fields)) {
+    if (f !== document.activeElement) f.value = settings[key] ?? (key === "mode" ? f.options[0].value : "");
+  }
+  showValueRow();
+  render();
+}
+
+function save() {
+  showValueRow();
+  settings.channel = channel.value;
+  for (const [key, f] of Object.entries(fields)) settings[key] = f.checkValidity() ? f.value : "";
+  ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: settings }));
+}
+
+// Called by the Stream Deck app.
+function connectElgatoStreamDeckSocket(port, id, registerEvent, info, actionInfo) {
+  localize(info);
+  const { action, payload } = JSON.parse(actionInfo);
+  uuid = id;
+  isGain = action.endsWith(".gain");
+  const section = $(isGain ? "gain" : "mute");
+  section.hidden = false;
+  fields = Object.fromEntries([...section.querySelectorAll("[data-key]")].map(f => [f.dataset.key, f]));
+  for (const f of [channel, ...Object.values(fields)]) f.addEventListener("input", save);
+  load(payload.settings);
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ event: registerEvent, uuid }));
+    ws.send(JSON.stringify({ event: "sendToPlugin", action, context: uuid, payload: { request: "channels" } }));
+  };
+  ws.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.event === "didReceiveSettings") load(e.payload.settings);
+    if (e.event === "sendToPropertyInspector" && e.payload.channels) {
+      channels = e.payload.channels;
+      $("noList").hidden = channels.length > 0;
+      render();
+    }
+  };
+}
+</script>
+</body>
+</html>

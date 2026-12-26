@@ -1,0 +1,4 @@
+*.exe
+*.streamDeckPlugin
+*.sdPlugin/LICENSES.txt
+plugin.log

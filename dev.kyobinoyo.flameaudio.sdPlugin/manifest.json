@@ -1,0 +1,121 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "VoiceMeeter Deck",
+  "UUID": "dev.kyobinoyo.flameaudio",
+  "Version": "1.5.0.0",
+  "Author": "Kyobinoyo",
+  "Description": "Controls VoiceMeeter: MacroButtons, mute and volume with their real state, and restarting the audio engine.",
+  "Category": "VoiceMeeter Deck",
+  "CategoryIcon": "imgs/icon",
+  "Icon": "imgs/macro-on",
+  "CodePath": "voicemeeter-deck.exe",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.5"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "Name": "MacroButton",
+      "UUID": "dev.kyobinoyo.flameaudio.macro",
+      "Icon": "imgs/icon",
+      "Tooltip": "Toggle or hold any VoiceMeeter MacroButton",
+      "PropertyInspectorPath": "ui/macro.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "States": [
+        {
+          "Image": "imgs/macro-off",
+          "Name": "Off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        },
+        {
+          "Image": "imgs/macro-on",
+          "Name": "On",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "Name": "Mute",
+      "UUID": "dev.kyobinoyo.flameaudio.mute",
+      "Icon": "imgs/mute-icon",
+      "Tooltip": "Mute a VoiceMeeter channel, also as push-to-talk",
+      "PropertyInspectorPath": "ui/channel.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "States": [
+        {
+          "Image": "imgs/mute-off",
+          "Name": "Audible",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        },
+        {
+          "Image": "imgs/mute-on",
+          "Name": "Muted",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "Name": "Volume",
+      "UUID": "dev.kyobinoyo.flameaudio.gain",
+      "Icon": "imgs/gain-icon",
+      "Tooltip": "Change and show the volume of a VoiceMeeter channel",
+      "PropertyInspectorPath": "ui/channel.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "States": [
+        {
+          "Image": "imgs/gain-up",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "Name": "Restart Audio Engine",
+      "UUID": "dev.kyobinoyo.flameaudio.restart",
+      "Icon": "imgs/restart-icon",
+      "Tooltip": "Restart the VoiceMeeter audio engine (the audio drops out briefly)",
+      "PropertyInspectorPath": "ui/restart.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": true,
+      "States": [
+        {
+          "Image": "imgs/restart",
+          "Name": "Ready",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        },
+        {
+          "Image": "imgs/restart-active",
+          "Name": "Restarting",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom"
+        }
+      ]
+    }
+  ]
+}
